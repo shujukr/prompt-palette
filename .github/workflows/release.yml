@@ -1,0 +1,100 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号，例如 0.1.0（留空则读取 package.json）'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build helper, icons and app
+        shell: powershell
+        run: ./scripts/package.ps1 -OutDir "$env:GITHUB_WORKSPACE\dist" -Zip
+
+      - name: Package VS Code extension
+        shell: powershell
+        run: |
+          Push-Location vscode-extension
+          npx --yes @vscode/vsce package --out "$env:GITHUB_WORKSPACE\dist\prompt-palette-vscode.vsix"
+          Pop-Location
+
+      - name: Verify artifacts
+        shell: powershell
+        run: |
+          $zip = Get-ChildItem dist -Filter 'PromptPalette-*.zip'
+          $vsix = Get-ChildItem dist -Filter '*.vsix'
+          if (-not $zip) { throw '缺少桌面版压缩包' }
+          if (-not $vsix) { throw '缺少 VS Code 扩展包' }
+          $zip | Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+          $vsix | Select-Object Name, @{n = 'KB'; e = { [math]::Round($_.Length / 1KB, 1) } }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prompt-palette-win32-x64
+          path: |
+            dist/PromptPalette-*.zip
+            dist/*.vsix
+
+      - name: Resolve version
+        id: version
+        shell: powershell
+        run: |
+          if ('${{ github.event_name }}' -eq 'push') {
+            $version = '${{ github.ref_name }}'.TrimStart('v')
+          } elseif ('${{ inputs.version }}') {
+            $version = '${{ inputs.version }}'
+          } else {
+            $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: PromptPalette v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/PromptPalette-*.zip
+            dist/*.vsix
+          body: |
+            ## 下载
+
+            | 文件 | 用途 |
+            | --- | --- |
+            | `PromptPalette-*-win32-x64.zip` | 桌面版，解压后双击 `PromptPalette.exe` |
+            | `prompt-palette-vscode.vsix` | VS Code / Cursor / Windsurf / Trae 侧边栏扩展 |
+
+            ### 桌面版
+
+            1. 解压压缩包到任意目录（建议非系统盘）
+            2. 运行 `PromptPalette.exe`，托盘出现图标
+            3. `Ctrl+Alt+P` 呼出搜索，`Ctrl+Alt+S` 保存剪贴板
+
+            > 未签名程序首次运行可能被 SmartScreen 拦截，选择「更多信息 → 仍要运行」。
+
+            ### 扩展安装
+
+            ```bash
+            code --install-extension prompt-palette-vscode.vsix
+            ```
