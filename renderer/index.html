@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>提示词速插</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="bar">
+        <div class="brand">
+          <img src="../assets/tray.png" alt="" />
+          <span>提示词速插</span>
+        </div>
+        <div class="tabs" id="tabs">
+          <button class="tab is-active" data-view="search">插入</button>
+          <button class="tab" data-view="manage">管理</button>
+          <button class="tab" data-view="settings">设置</button>
+        </div>
+        <div class="target" id="target" title=""></div>
+        <button class="icon-btn" id="close" title="关闭 (Esc)">×</button>
+      </header>
+
+      <!-- 搜索插入 -->
+      <section class="view is-active" id="view-search">
+        <div class="search-row">
+          <input id="query" type="text" placeholder="搜索提示词，↑↓ 选择，Enter 插入" autocomplete="off" spellcheck="false" />
+          <button class="ghost" id="new-from-clipboard" title="把剪贴板内容保存为提示词">存剪贴板</button>
+        </div>
+        <div class="filters" id="filters"></div>
+        <div class="list" id="results"></div>
+        <footer class="hint">
+          <span><kbd>Enter</kbd> 插入</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 编辑</span>
+          <span><kbd>Ctrl</kbd>+<kbd>D</kbd> 删除</span>
+          <span><kbd>Esc</kbd> 关闭</span>
+          <span class="spacer"></span>
+          <span id="count"></span>
+        </footer>
+      </section>
+
+      <!-- 管理 -->
+      <section class="view" id="view-manage">
+        <div class="manage-grid">
+          <aside class="sidebar">
+            <button class="primary wide" id="new-prompt">＋ 新建提示词</button>
+            <div class="side-title">分组</div>
+            <div class="groups" id="groups"></div>
+          </aside>
+          <div class="editor" id="editor">
+            <div class="empty" id="editor-empty">
+              <p>选择左侧提示词开始编辑，或新建一条。</p>
+              <p class="muted">提示词会保存在本地 JSON 文件里，VS Code 扩展和托盘工具共用同一份数据。</p>
+            </div>
+            <form class="editor-form" id="editor-form" hidden>
+              <label>
+                <span>名称</span>
+                <input id="f-title" type="text" maxlength="120" />
+              </label>
+              <div class="two-col">
+                <label>
+                  <span>分组</span>
+                  <input id="f-group" type="text" list="group-options" placeholder="如：编程 / 写作" />
+                  <datalist id="group-options"></datalist>
+                </label>
+                <label>
+                  <span>标签（逗号分隔）</span>
+                  <input id="f-tags" type="text" placeholder="review, refactor" />
+                </label>
+              </div>
+              <label class="grow">
+                <span>正文 <em class="muted">支持 {{变量}} 占位符</em></span>
+                <textarea id="f-body" spellcheck="false"></textarea>
+              </label>
+              <div class="editor-actions">
+                <label class="check"><input type="checkbox" id="f-pinned" /> 置顶</label>
+                <span class="spacer"></span>
+                <button type="button" class="ghost danger" id="delete-prompt">删除</button>
+                <button type="button" class="ghost" id="duplicate-prompt">复制一份</button>
+                <button type="submit" class="primary">保存</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 设置 -->
+      <section class="view" id="view-settings">
+        <div class="settings">
+          <div class="setting">
+            <div>
+              <h3>呼出热键</h3>
+              <p class="muted">点击后按下新的组合键，例如 Ctrl+Alt+P。</p>
+            </div>
+            <input class="hotkey" id="s-hotkey" readonly />
+          </div>
+          <div class="setting">
+            <div>
+              <h3>保存剪贴板热键</h3>
+              <p class="muted">复制任意文字后按下，直接存入提示词库。</p>
+            </div>
+            <input class="hotkey" id="s-save-hotkey" readonly />
+          </div>
+          <div class="setting">
+            <div>
+              <h3>插入方式</h3>
+              <p class="muted">粘贴最快；若某些应用拦截模拟按键，可切换为逐字输入。</p>
+            </div>
+            <select id="s-mode">
+              <option value="paste">剪贴板粘贴</option>
+              <option value="type">逐字模拟输入</option>
+            </select>
+          </div>
+          <div class="setting">
+            <div>
+              <h3>插入后还原剪贴板</h3>
+              <p class="muted">会完整备份并还原文本、图片、文件等原有内容。</p>
+            </div>
+            <input type="checkbox" id="s-restore" />
+          </div>
+          <div class="setting">
+            <div>
+              <h3>数据位置</h3>
+              <p class="muted" id="s-path">—</p>
+            </div>
+            <div class="row">
+              <button class="ghost" id="open-data">打开目录</button>
+              <button class="ghost" id="open-file">定位文件</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div>
+              <h3>导出</h3>
+              <p class="muted">导出为 Cursor / Claude Code / Cline 的原生命令，或备份成 JSON / Markdown。</p>
+            </div>
+            <div class="row wrap">
+              <button class="ghost" data-export-native="cursor,claude,cline">原生命令</button>
+              <button class="ghost" data-export-file="json">JSON</button>
+              <button class="ghost" data-export-file="md">Markdown</button>
+            </div>
+          </div>
+          <p class="muted tiny" id="s-version"></p>
+        </div>
+      </section>
+
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <!-- 变量填写 -->
+    <div class="modal" id="vars-modal" hidden>
+      <div class="modal-card">
+        <h3>填写变量</h3>
+        <p class="muted" id="vars-hint"></p>
+        <div id="vars-fields"></div>
+        <div class="modal-actions">
+          <button class="ghost" id="vars-cancel">取消</button>
+          <button class="primary" id="vars-insert">插入</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

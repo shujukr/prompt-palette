@@ -1,0 +1,84 @@
+{
+  "name": "prompt-palette-vscode",
+  "displayName": "提示词速插",
+  "description": "在 VS Code / Cursor / Windsurf / Trae 侧边栏管理并插入提示词，与桌面托盘工具共用同一份数据",
+  "version": "0.1.0",
+  "publisher": "prompt-palette",
+  "private": true,
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:promptPalette.list"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "promptPalette",
+          "title": "提示词",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "promptPalette": [
+        {
+          "id": "promptPalette.list",
+          "name": "提示词库"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "promptPalette.insert", "title": "提示词: 插入提示词", "category": "提示词" },
+      { "command": "promptPalette.saveSelection", "title": "提示词: 把选中内容存为提示词", "category": "提示词" },
+      { "command": "promptPalette.saveClipboard", "title": "提示词: 把剪贴板存为提示词", "category": "提示词" },
+      { "command": "promptPalette.newPrompt", "title": "提示词: 新建", "category": "提示词" },
+      { "command": "promptPalette.editPrompt", "title": "提示词: 编辑", "category": "提示词" },
+      { "command": "promptPalette.deletePrompt", "title": "提示词: 删除", "category": "提示词" },
+      { "command": "promptPalette.togglePin", "title": "提示词: 置顶/取消置顶", "category": "提示词" },
+      { "command": "promptPalette.exportNative", "title": "提示词: 导出为 Agent 原生命令", "category": "提示词" },
+      { "command": "promptPalette.revealData", "title": "提示词: 打开数据文件", "category": "提示词" }
+    ],
+    "menus": {
+      "view/item/context": [
+        { "command": "promptPalette.insert", "when": "view == promptPalette.list", "group": "1_main@1" },
+        { "command": "promptPalette.editPrompt", "when": "view == promptPalette.list", "group": "2_edit@1" },
+        { "command": "promptPalette.togglePin", "when": "view == promptPalette.list", "group": "2_edit@2" },
+        { "command": "promptPalette.deletePrompt", "when": "view == promptPalette.list", "group": "3_danger@1" }
+      ],
+      "view/title": [
+        { "command": "promptPalette.newPrompt", "when": "view == promptPalette.list", "group": "navigation@1" },
+        { "command": "promptPalette.exportNative", "when": "view == promptPalette.list", "group": "navigation@2" }
+      ],
+      "commandPalette": [
+        { "command": "promptPalette.editPrompt", "when": "false" },
+        { "command": "promptPalette.deletePrompt", "when": "false" },
+        { "command": "promptPalette.togglePin", "when": "false" }
+      ]
+    },
+    "configuration": {
+      "title": "提示词速插",
+      "properties": {
+        "promptPalette.dataFile": {
+          "type": "string",
+          "default": "",
+          "description": "提示词数据文件路径。留空则自动读取桌面工具的 %APPDATA%\\PromptPalette\\location.json 指针。"
+        },
+        "promptPalette.insertMode": {
+          "type": "string",
+          "enum": ["paste", "type"],
+          "default": "paste",
+          "description": "插入方式：剪贴板粘贴（快）或逐字输入（兜底）。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "npx @vscode/vsce package"
+  }
+}

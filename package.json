@@ -1,0 +1,19 @@
+{
+  "name": "prompt-palette",
+  "productName": "提示词速插",
+  "version": "0.1.0",
+  "description": "桌面常驻的提示词速插工具：全局热键搜索、剪贴板粘贴、变量占位符与 Agent 原生命令导出",
+  "main": "src/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/make-icons.js",
+    "helper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "electron": "^45.6.1"
+  }
+}
