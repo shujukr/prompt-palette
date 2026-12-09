@@ -14,6 +14,12 @@ const state = {
   dirty: false,
   mode: 'search',
   vars: null,
+  skills: [],
+  skillRoots: [],
+  skillAgent: '',
+  skillQuery: '',
+  skillActive: 0,
+  skillFiltered: [],
 };
 
 /* ---------- 工具 ---------- */
@@ -92,6 +98,167 @@ function render() {
   renderResults();
   renderGroups();
   renderSettings();
+}
+
+/* ---------- 技能 ---------- */
+
+async function loadSkills(force = false) {
+  const result = await window.api.skills(force);
+  state.skills = result.skills || [];
+  state.skillRoots = result.roots || [];
+  state.skillError = result.error || '';
+  renderSkillFilters();
+  renderSkills();
+}
+
+function skillAgents() {
+  const set = new Set();
+  for (const skill of state.skills) set.add(skill.agent || '未知');
+  return [...set].sort();
+}
+
+function renderSkillFilters() {
+  const el = $('#skill-filters');
+  el.innerHTML = '';
+
+  const all = document.createElement('button');
+  all.className = `chip${state.skillAgent === '' ? ' is-active' : ''}`;
+  all.textContent = `全部 ${state.skills.length}`;
+  all.onclick = () => {
+    state.skillAgent = '';
+    state.skillActive = 0;
+    renderSkillFilters();
+    renderSkills();
+  };
+  el.appendChild(all);
+
+  for (const agent of skillAgents()) {
+    const count = state.skills.filter((skill) => skill.agent === agent).length;
+    const chip = document.createElement('button');
+    chip.className = `chip${state.skillAgent === agent ? ' is-active' : ''}`;
+    chip.textContent = `${agent} ${count}`;
+    chip.onclick = () => {
+      state.skillAgent = state.skillAgent === agent ? '' : agent;
+      state.skillActive = 0;
+      renderSkillFilters();
+      renderSkills();
+    };
+    el.appendChild(chip);
+  }
+}
+
+function filteredSkills() {
+  const pool = state.skillAgent ? state.skills.filter((skill) => skill.agent === state.skillAgent) : state.skills;
+  const scored = pool
+    .map((skill) => {
+      const triggers = skill.triggers.join(' ');
+      const name = skill.name.toLowerCase();
+      const query = state.skillQuery.trim().toLowerCase();
+      // 名称完全相等 > 名称前缀 > 其它匹配，避免 airtable-overview 压过 airtable-cli
+      const nameBoost = !query ? 0 : name === query ? 500 : name.startsWith(query) ? 220 : 0;
+      const s =
+        nameBoost +
+        score(`${skill.name} ${skill.agent}`, state.skillQuery) * 1.6 +
+        score(triggers, state.skillQuery) +
+        score(skill.description, state.skillQuery) * 0.4;
+      return { skill, s };
+    })
+    .filter((row) => row.s > 0);
+
+  scored.sort((a, b) => (state.skillQuery ? b.s - a.s : a.skill.name.localeCompare(b.skill.name)));
+  return scored.map((row) => row.skill);
+}
+
+function renderSkills() {
+  state.skillFiltered = filteredSkills();
+  state.skillActive = Math.min(state.skillActive, Math.max(0, state.skillFiltered.length - 1));
+
+  const el = $('#skill-results');
+  el.innerHTML = '';
+  $('#skill-count').textContent = state.skillFiltered.length ? `${state.skillFiltered.length} 个技能` : '';
+
+  if (!state.skillFiltered.length) {
+    el.innerHTML = `<div class="empty-state">${
+      state.skillQuery ? '没有匹配的技能' : `没有扫描到 skill。检查这些目录是否存在：<br>${state.skillRoots.map(escapeHtml).join('<br>') || '—'}`
+    }</div>`;
+    return;
+  }
+
+  state.skillFiltered.forEach((skill, index) => {
+    const item = document.createElement('div');
+    item.className = `item skill-item${index === state.skillActive ? ' is-active' : ''}`;
+
+    const triggers = skill.triggers.slice(0, 3);
+    item.innerHTML = `
+      <div class="main">
+        <div class="title">
+          <span>${escapeHtml(skill.name)}</span>
+          <span class="badge agent">${escapeHtml(skill.agent || '未知')}</span>
+          ${skill.triggers.length ? `<span class="badge">${skill.triggers.length} 触发</span>` : ''}
+        </div>
+        ${triggers.map((trigger) => `<div class="trigger"><span>${escapeHtml(trigger)}</span></div>`).join('')}
+        <div class="desc">${escapeHtml(preview(skill.description || ''))}</div>
+      </div>
+      <div class="skill-actions">
+        <button data-act="save" title="存为提示词（Ctrl+Enter）">存为提示词</button>
+        <button data-act="open" title="打开 SKILL.md（Ctrl+O）">打开</button>
+      </div>
+    `;
+
+    item.addEventListener('mousemove', (event) => {
+      if (!event.movementX && !event.movementY) return;
+      if (state.skillActive === index) return;
+      state.skillActive = index;
+      markSkillActive();
+    });
+    item.onclick = (event) => {
+      const act = event.target && event.target.dataset && event.target.dataset.act;
+      if (act === 'save') {
+        event.stopPropagation();
+        saveSkillAsPrompt(skill);
+        return;
+      }
+      if (act === 'open') {
+        event.stopPropagation();
+        window.api.openSkill(skill.path);
+        return;
+      }
+      insertSkillTrigger(index);
+    };
+    el.appendChild(item);
+  });
+  scrollSkillActiveIntoView();
+}
+
+function markSkillActive() {
+  $$('#skill-results .skill-item').forEach((el, i) => el.classList.toggle('is-active', i === state.skillActive));
+  scrollSkillActiveIntoView();
+}
+
+function scrollSkillActiveIntoView() {
+  const active = $('#skill-results .skill-item.is-active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+/** 插入一句话把 skill 叫起来，比整段 description 更适合放进聊天框 */
+function skillTriggerText(skill) {
+  return `使用 ${skill.name} skill：${skill.triggers[0] || skill.description}`;
+}
+
+async function insertSkillTrigger(index) {
+  const skill = state.skillFiltered[index];
+  if (!skill) return;
+  await doInsert(null, skillTriggerText(skill));
+}
+
+async function saveSkillAsPrompt(skill) {
+  const result = await window.api.skillToPrompt(skill.name);
+  if (result.ok) {
+    await reload();
+    toast('已存为提示词，分组「技能」');
+  } else {
+    toast('保存失败');
+  }
 }
 
 function renderFilters() {
@@ -324,6 +491,10 @@ function setView(view) {
   $$('.tab').forEach((tab) => tab.classList.toggle('is-active', tab.dataset.view === view));
   $$('.view').forEach((el) => el.classList.toggle('is-active', el.id === `view-${view}`));
   if (view === 'search') setTimeout(() => $('#query').focus(), 30);
+  if (view === 'skills') {
+    if (!state.skills.length) loadSkills();
+    setTimeout(() => $('#skill-query').focus(), 30);
+  }
   if (view === 'manage' && !state.editing) {
     const first = state.prompts[0];
     if (first) openEditor(first);
@@ -413,6 +584,42 @@ function bind() {
       hidePanelUi();
     }
   });
+
+  $('#skill-query').addEventListener('input', (event) => {
+    state.skillQuery = event.target.value;
+    state.skillActive = 0;
+    renderSkills();
+  });
+
+  $('#skill-query').addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.skillActive = Math.min(state.skillActive + 1, state.skillFiltered.length - 1);
+      markSkillActive();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.skillActive = Math.max(state.skillActive - 1, 0);
+      markSkillActive();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const skill = state.skillFiltered[state.skillActive];
+      if (!skill) return;
+      if (event.ctrlKey) saveSkillAsPrompt(skill);
+      else insertSkillTrigger(state.skillActive);
+    } else if (event.key.toLowerCase() === 'o' && event.ctrlKey) {
+      event.preventDefault();
+      const skill = state.skillFiltered[state.skillActive];
+      if (skill) window.api.openSkill(skill.path);
+    } else if (event.key === 'Escape') {
+      hidePanelUi();
+    }
+  });
+
+  $('#skill-refresh').onclick = async () => {
+    toast('正在扫描…', 800);
+    await loadSkills(true);
+    toast(`已找到 ${state.skills.length} 个技能`);
+  };
 
   $$('.tab').forEach((tab) => {
     tab.onclick = () => setView(tab.dataset.view);
@@ -587,7 +794,7 @@ window.api.onShow(async (payload) => {
     return;
   }
 
-  setView(payload.mode === 'manage' ? 'manage' : 'search');
+  setView(['manage', 'skills', 'settings'].includes(payload.mode) ? payload.mode : 'search');
   setTimeout(() => {
     const input = $('#query');
     input.focus();

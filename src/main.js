@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const { Store, POINTER_FILE } = require('./store');
 const { Helper } = require('./helper');
 const { exportNative, exportJson, exportMarkdown } = require('./exporter');
+const { scanSkills } = require('./skills');
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const ASSETS = path.join(APP_ROOT, 'assets');
@@ -37,6 +38,24 @@ let lastTarget = null;
 let pendingContext = null;
 let quitting = false;
 let holdPanel = false;
+let panelShownAt = 0;
+
+// 技能扫描结果带缓存：SKILL.md 很少变，避免每次呼出面板都遍历磁盘
+let skillsCache = null;
+let skillsCacheAt = 0;
+const SKILLS_TTL = 30 * 1000;
+
+function getSkills(force = false) {
+  const fresh = skillsCache && Date.now() - skillsCacheAt < SKILLS_TTL;
+  if (fresh && !force) return skillsCache;
+  try {
+    skillsCache = scanSkills();
+  } catch (error) {
+    skillsCache = { skills: [], roots: [], fileCount: 0, error: String(error && error.message) };
+  }
+  skillsCacheAt = Date.now();
+  return skillsCache;
+}
 
 const HOTKEY_FALLBACKS = ['Control+Alt+P', 'Control+Shift+Alt+P', 'Control+Alt+Space'];
 const DEBUG = process.argv.includes('--pp-debug');
@@ -77,6 +96,11 @@ function createPanel() {
   panel.webContents.on('unresponsive', () => log('unresponsive'));
   panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   panel.on('blur', () => {
+    // 刚弹出时的焦点抖动（启动、切窗口）不应立刻关掉面板
+    if (Date.now() - panelShownAt < 900) {
+      log('blur-ignored-early');
+      return;
+    }
     log('blur', store.settings().hideOnBlur ? 'hiding' : 'ignored');
     if (holdPanel) return;
     if (store.settings().hideOnBlur && panel && panel.isVisible()) hidePanel();
@@ -105,17 +129,14 @@ async function showPanel(mode = 'search') {
   if (!panel) createPanel();
 
   if (!panel.isVisible()) {
-    lastTarget = await helper.capture();
-    for (let i = 0; i < 3 && (!lastTarget || lastTarget.hwnd === '0'); i++) {
-      await delay(150);
-      lastTarget = await helper.capture();
-    }
+    lastTarget = await captureTarget();
   }
 
   pendingContext = mode === 'save' ? { mode: 'save', text: clipboard.readText() } : { mode };
 
   centerPanel();
   panel.show();
+  panelShownAt = Date.now();
   panel.setAlwaysOnTop(true, 'screen-saver');
   focusPanel();
   stealForeground();
@@ -125,6 +146,25 @@ async function showPanel(mode = 'search') {
     clipboardText: mode === 'save' ? pendingContext.text : '',
     target: process.argv.includes('--pp-demo') ? DEMO_TARGET : lastTarget,
   });
+}
+
+/** 记录前台窗口，跳过自己（面板短暂获得焦点时不能把自己当成插入目标） */
+async function captureTarget() {
+  const own = panel.getNativeWindowHandle().readBigUInt64LE(0).toString();
+  for (let i = 0; i < 10; i++) {
+    const target = await helper.capture();
+    if (target && target.hwnd !== '0' && target.hwnd !== own && !isSelfProcess(target)) return target;
+    await delay(120);
+  }
+  return null;
+}
+
+function isSelfProcess(target) {
+  const name = String(target.process || '').toLowerCase();
+  // 只排除本应用自身的进程；开发态是 electron.exe，打包后是 PromptPalette.exe
+  if (name === 'promptpalette') return true;
+  if (name === 'electron' && String(target.title || '') === '提示词速插') return true;
+  return false;
 }
 
 /**
@@ -306,8 +346,9 @@ async function insertPrompt({ id, text }) {
   const settings = store.settings();
   const mode = settings.insertMode === 'type' ? 'type' : 'paste';
 
-  if (panel && panel.isVisible()) panel.hide();
-  await delay(90);
+    if (panel && panel.isVisible()) panel.hide();
+    // 等面板真正退出前台，否则 Ctrl+V 会落回面板自身
+    await delay(180);
 
   let result;
   if (mode === 'type') {
@@ -371,6 +412,39 @@ ipcMain.handle('selection:read', async () => {
 });
 
 ipcMain.handle('clipboard:read', () => clipboard.readText());
+
+ipcMain.handle('skills:list', (_event, force) => getSkills(Boolean(force)));
+ipcMain.handle('skills:open', async (_event, target) => {
+  if (!target) return { ok: false };
+  try {
+    const stat = fs.statSync(target);
+    if (stat.isDirectory()) return shell.openPath(target);
+    return shell.showItemInFolder(target);
+  } catch {
+    return { ok: false, error: 'not-found' };
+  }
+});
+
+ipcMain.handle('skills:copyToPrompt', (_event, name) => {
+  const skill = getSkills().skills.find((item) => item.name === name);
+  if (!skill) return { ok: false, error: 'not-found' };
+
+  const triggerLines = skill.triggers.length
+    ? skill.triggers.map((trigger) => `- ${trigger}`).join('\n')
+    : '- （该 skill 没有写明触发条件）';
+  const prompt = store.create({
+    title: skill.name,
+    group: '技能',
+    tags: ['skill'],
+    body: [
+      `使用 ${skill.name} skill。触发条件：`,
+      triggerLines,
+      '',
+      `SKILL.md：${skill.path}`,
+    ].join('\n'),
+  });
+  return { ok: true, prompt };
+});
 ipcMain.handle('clipboard:save', () => {
   const text = clipboard.readText();
   if (!text.trim()) return { ok: false, error: 'clipboard-empty' };

@@ -35,6 +35,10 @@
         {
           "id": "promptPalette.list",
           "name": "提示词库"
+        },
+        {
+          "id": "promptPalette.skills",
+          "name": "技能触发词"
         }
       ]
     },
@@ -47,23 +51,34 @@
       { "command": "promptPalette.deletePrompt", "title": "提示词: 删除", "category": "提示词" },
       { "command": "promptPalette.togglePin", "title": "提示词: 置顶/取消置顶", "category": "提示词" },
       { "command": "promptPalette.exportNative", "title": "提示词: 导出为 Agent 原生命令", "category": "提示词" },
-      { "command": "promptPalette.revealData", "title": "提示词: 打开数据文件", "category": "提示词" }
+      { "command": "promptPalette.revealData", "title": "提示词: 打开数据文件", "category": "提示词" },
+      { "command": "promptPalette.insertSkill", "title": "技能: 插入技能触发句", "category": "技能" },
+      { "command": "promptPalette.openSkill", "title": "技能: 打开 SKILL.md", "category": "技能" },
+      { "command": "promptPalette.skillToPrompt", "title": "技能: 存为提示词", "category": "技能" },
+      { "command": "promptPalette.refreshSkills", "title": "技能: 重新扫描", "category": "技能" }
     ],
     "menus": {
       "view/item/context": [
         { "command": "promptPalette.insert", "when": "view == promptPalette.list", "group": "1_main@1" },
         { "command": "promptPalette.editPrompt", "when": "view == promptPalette.list", "group": "2_edit@1" },
         { "command": "promptPalette.togglePin", "when": "view == promptPalette.list", "group": "2_edit@2" },
-        { "command": "promptPalette.deletePrompt", "when": "view == promptPalette.list", "group": "3_danger@1" }
+        { "command": "promptPalette.deletePrompt", "when": "view == promptPalette.list", "group": "3_danger@1" },
+        { "command": "promptPalette.insertSkill", "when": "view == promptPalette.skills", "group": "1_main@1" },
+        { "command": "promptPalette.openSkill", "when": "view == promptPalette.skills", "group": "2_edit@1" },
+        { "command": "promptPalette.skillToPrompt", "when": "view == promptPalette.skills", "group": "2_edit@2" }
       ],
       "view/title": [
         { "command": "promptPalette.newPrompt", "when": "view == promptPalette.list", "group": "navigation@1" },
-        { "command": "promptPalette.exportNative", "when": "view == promptPalette.list", "group": "navigation@2" }
+        { "command": "promptPalette.exportNative", "when": "view == promptPalette.list", "group": "navigation@2" },
+        { "command": "promptPalette.refreshSkills", "when": "view == promptPalette.skills", "group": "navigation@1" }
       ],
       "commandPalette": [
         { "command": "promptPalette.editPrompt", "when": "false" },
         { "command": "promptPalette.deletePrompt", "when": "false" },
-        { "command": "promptPalette.togglePin", "when": "false" }
+        { "command": "promptPalette.togglePin", "when": "false" },
+        { "command": "promptPalette.insertSkill", "when": "false" },
+        { "command": "promptPalette.openSkill", "when": "false" },
+        { "command": "promptPalette.skillToPrompt", "when": "false" }
       ]
     },
     "configuration": {

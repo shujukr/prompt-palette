@@ -19,6 +19,8 @@
 | --- | --- |
 | ![管理](docs/screenshots/manage.png) | ![变量](docs/screenshots/variables.png) |
 
+![技能触发词](docs/screenshots/skills.png)
+
 ## 功能
 
 - 托盘常驻，`Ctrl+Alt+P` 呼出搜索，`Ctrl+Alt+S` 保存剪贴板内容
@@ -26,8 +28,31 @@
 - 插入后焦点还给原窗口，只插入不发送，可继续编辑
 - 完整备份并还原剪贴板：文本、图片、文件列表
 - `{{变量}}` 占位符，插入前弹出表单；`{{选中内容}}` 可读取当前选区
+- 技能触发词：扫描本机已安装的 Agent Skills，按技能名或触发词搜索，一键插入触发句
 - 一键导出 Cursor / Claude Code / Cline 原生命令，或备份为 JSON / Markdown
 - VS Code 系编辑器（Cursor、Windsurf、Trae）侧边栏扩展，共用同一份数据
+
+## 技能触发词
+
+Agent 装了很多 skill，但经常想不起该用哪个、触发词怎么写。插件会把本机 skill 扫进来，搜索「技能名 / 触发条件」即可插入一句：
+
+```text
+使用 airtable-cli skill：the task involves Airtable data or the user mentions airtable-mcp, bases, tables, records, or fields
+```
+
+扫描范围：
+
+| 目录 | 说明 |
+| --- | --- |
+| `~/.codex/skills` | Codex 用户技能（含 `.system` 内置技能） |
+| `~/.codex/plugins/cache/*/*/*/skills` | 插件市场安装的技能 |
+| `~/.claude/skills`、`~/.cursor/skills`、`~/.windsurf/skills` | 其它 Agent，存在才扫描 |
+
+`magpie-skills/.skills` 这类目录里是指向 `~/.config/magpie/library/skills` 的符号链接，扫描会跟随链接，并用真实文件覆盖顶层的「指针」SKILL.md，保证描述准确。
+
+触发词来自 `SKILL.md` frontmatter 的 `description`，识别 `TRIGGER when`、`Use when(ever)`、`Trigger on`、`当用户…` 等写法；`DO NOT TRIGGER` 段会被排除，括号里的 `e.g.` 不会被误判成句末。
+
+操作：`Enter` 插入触发句，`Ctrl+Enter` 存为提示词（分组「技能」），`Ctrl+O` 打开 SKILL.md，「重新扫描」强制刷新（默认缓存 30 秒）。自定义目录用环境变量 `PROMPTPALETTE_SKILL_ROOTS`（`;` 分隔）。
 
 ## 为什么不用浏览器扩展
 
@@ -37,10 +62,11 @@ Cursor / Cline 的聊天框在 Webview 里，Claude、ChatGPT 桌面版是 Elect
 
 ```
 src/                  Electron 主进程、预加载、存储、导出
-renderer/             搜索面板 / 管理 / 设置界面（原生 HTML/CSS/JS）
+renderer/             搜索 / 技能 / 管理 / 设置界面（原生 HTML/CSS/JS）
 native/               C# 原生辅助程序（前台窗口、SendInput、剪贴板快照）
 scripts/              图标生成、helper 编译、打包、插入链路测试
 resources/helper/     编译产物 PromptPaletteHelper.exe
+vscode-extension/     VS Code 系编辑器侧边栏扩展（含技能视图）
 ```
 
 ## 开发

@@ -15,6 +15,7 @@
         </div>
         <div class="tabs" id="tabs">
           <button class="tab is-active" data-view="search">插入</button>
+          <button class="tab" data-view="skills">技能</button>
           <button class="tab" data-view="manage">管理</button>
           <button class="tab" data-view="settings">设置</button>
         </div>
@@ -37,6 +38,23 @@
           <span><kbd>Esc</kbd> 关闭</span>
           <span class="spacer"></span>
           <span id="count"></span>
+        </footer>
+      </section>
+
+      <!-- 技能 -->
+      <section class="view" id="view-skills">
+        <div class="search-row">
+          <input id="skill-query" type="text" placeholder="搜索技能名或触发词，Enter 插入触发句" autocomplete="off" spellcheck="false" />
+          <button class="ghost" id="skill-refresh" title="重新扫描 skills 目录">重新扫描</button>
+        </div>
+        <div class="filters" id="skill-filters"></div>
+        <div class="list" id="skill-results"></div>
+        <footer class="hint">
+          <span><kbd>Enter</kbd> 插入触发句</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 存为提示词</span>
+          <span><kbd>Ctrl</kbd>+<kbd>O</kbd> 打开 SKILL.md</span>
+          <span class="spacer"></span>
+          <span id="skill-count"></span>
         </footer>
       </section>
 

@@ -429,6 +429,77 @@ textarea {
   overflow-y: auto;
 }
 
+/* ---------- 技能 ---------- */
+
+.skill-item .main {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-item .title .badge.agent {
+  background: rgba(79, 124, 247, 0.18);
+  color: #9fbcff;
+}
+
+.skill-item .trigger {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 3px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.86;
+}
+
+.skill-item .trigger::before {
+  content: '▸';
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.skill-item .trigger span {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.skill-item .trigger + .trigger {
+  margin-top: 1px;
+  opacity: 0.62;
+}
+
+.skill-item .desc {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.skill-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  align-self: center;
+}
+
+.skill-actions button {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.skill-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 .setting {
   display: flex;
   gap: 18px;

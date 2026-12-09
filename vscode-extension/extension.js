@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { scanSkills } = require('./skills');
 
 const POINTER = path.join(process.env.APPDATA || '', 'PromptPalette', 'location.json');
 
@@ -115,10 +116,45 @@ class PromptTree {
   }
 }
 
+class SkillTree {
+  constructor() {
+    this.emitter = new vscode.EventEmitter();
+    this.onDidChangeTreeData = this.emitter.event;
+    this.skills = [];
+    this.refresh();
+  }
+
+  refresh() {
+    this.skills = scanSkills().skills;
+    this.emitter.fire();
+  }
+
+  getChildren() {
+    return this.skills;
+  }
+
+  getTreeItem(skill) {
+    const item = new vscode.TreeItem(skill.name, vscode.TreeItemCollapsibleState.None);
+    item.description = [skill.agent, skill.triggers.length ? `${skill.triggers.length} 触发` : ''].filter(Boolean).join(' · ');
+    item.tooltip = new vscode.MarkdownString(
+      `**${skill.name}**\n\n${skill.triggers.map((t) => `- ${t}`).join('\n')}\n\n---\n\n${skill.description}`
+    );
+    item.contextValue = 'skill';
+    item.iconPath = new vscode.ThemeIcon('symbol-event');
+    item.command = { command: 'promptPalette.insertSkill', title: '插入触发句', arguments: [skill] };
+    item.skill = skill;
+    return item;
+  }
+}
+
 function activate(context) {
   const tree = new PromptTree();
   const view = vscode.window.createTreeView('promptPalette.list', { treeDataProvider: tree, showCollapseAll: false });
   context.subscriptions.push(view);
+
+  const skillTree = new SkillTree();
+  const skillView = vscode.window.createTreeView('promptPalette.skills', { treeDataProvider: skillTree, showCollapseAll: false });
+  context.subscriptions.push(skillView);
 
   const pick = async () => {
     const { data } = read();
@@ -253,6 +289,60 @@ function activate(context) {
       }
       const doc = await vscode.workspace.openTextDocument(file);
       await vscode.window.showTextDocument(doc);
+    }),
+
+    vscode.commands.registerCommand('promptPalette.refreshSkills', () => {
+      skillTree.refresh();
+      vscode.window.showInformationMessage(`已扫描到 ${skillTree.skills.length} 个技能`);
+    }),
+
+    vscode.commands.registerCommand('promptPalette.insertSkill', async (node) => {
+      let skill = node && node.skill;
+      if (!skill) {
+        const picked = await vscode.window.showQuickPick(
+          skillTree.skills.map((item) => ({
+            label: item.name,
+            description: item.agent,
+            detail: item.triggers[0] || item.description.slice(0, 120),
+            skill: item,
+          })),
+          { placeHolder: '选择要插入的技能', matchOnDetail: true }
+        );
+        skill = picked && picked.skill;
+      }
+      if (!skill) return;
+      await insertText(`使用 ${skill.name} skill：${skill.triggers[0] || skill.description}`);
+    }),
+
+    vscode.commands.registerCommand('promptPalette.openSkill', async (node) => {
+      const skill = node && node.skill;
+      if (!skill) return;
+      const doc = await vscode.workspace.openTextDocument(skill.path);
+      await vscode.window.showTextDocument(doc, { preview: true });
+    }),
+
+    vscode.commands.registerCommand('promptPalette.skillToPrompt', async (node) => {
+      const skill = node && node.skill;
+      if (!skill) return;
+      const { file, data } = read();
+      const triggers = skill.triggers.length
+        ? skill.triggers.map((trigger) => `- ${trigger}`).join('\n')
+        : '- （该 skill 没有写明触发条件）';
+      data.prompts.unshift({
+        id: crypto.randomUUID(),
+        title: skill.name,
+        body: [`使用 ${skill.name} skill。触发条件：`, triggers, '', `SKILL.md：${skill.path}`].join('\n'),
+        group: '技能',
+        tags: ['skill'],
+        pinned: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        useCount: 0,
+        lastUsedAt: null,
+      });
+      write(file, data);
+      tree.refresh();
+      vscode.window.showInformationMessage(`已把 ${skill.name} 存为提示词`);
     }),
 
     vscode.commands.registerCommand('promptPalette.filter', async () => {

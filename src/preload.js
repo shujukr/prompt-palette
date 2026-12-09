@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld('api', {
   clipboard: () => ipcRenderer.invoke('clipboard:read'),
   saveClipboard: () => ipcRenderer.invoke('clipboard:save'),
 
+  skills: (force) => ipcRenderer.invoke('skills:list', force),
+  openSkill: (target) => ipcRenderer.invoke('skills:open', target),
+  skillToPrompt: (name) => ipcRenderer.invoke('skills:copyToPrompt', name),
+
   hide: () => ipcRenderer.invoke('panel:hide'),
   show: (mode) => ipcRenderer.invoke('panel:show', mode),
   context: () => ipcRenderer.invoke('panel:context'),
