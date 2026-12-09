@@ -4,6 +4,11 @@
   "description": "在 VS Code / Cursor / Windsurf / Trae 侧边栏管理并插入提示词，与桌面托盘工具共用同一份数据",
   "version": "0.1.0",
   "publisher": "prompt-palette",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shujukr/prompt-palette.git"
+  },
+  "license": "MIT",
   "private": true,
   "engines": {
     "vscode": "^1.80.0"
