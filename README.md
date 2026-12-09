@@ -2,6 +2,17 @@
 
 桌面常驻的提示词速插工具。全局热键呼出搜索面板，选中后通过「剪贴板 + 模拟粘贴」把提示词插入任意前台应用——Cursor、Cline、Claude、ChatGPT 桌面版、浏览器、记事本都通用。
 
+## 下载
+
+到 [Releases](https://github.com/shujukr/prompt-palette/releases) 下载：
+
+| 文件 | 用途 |
+| --- | --- |
+| `PromptPalette-*-win32-x64.zip` | 桌面版，解压后双击 `PromptPalette.exe`，无需安装 |
+| `prompt-palette-vscode.vsix` | VS Code / Cursor / Windsurf / Trae 侧边栏扩展 |
+
+> 程序未做代码签名，首次运行可能被 SmartScreen 拦截：点「更多信息 → 仍要运行」。
+
 ![搜索插入](docs/screenshots/search.png)
 
 | 管理视图 | 变量表单 |
@@ -72,7 +83,7 @@ VS Code 扩展通过这个指针文件定位同一份数据，两边改动实时
 
 ## 安装与使用
 
-**桌面工具**：运行 `scripts/package.ps1` 打包，产物在 `D:\PromptPalette\PromptPalette-win32-x64\`，双击 `PromptPalette.exe` 即可，托盘图标常驻。
+**桌面工具**：从 Release 解压即用；或本地运行 `scripts/package.ps1 -Zip` 自行打包，产物在 `dist/`。
 
 **VS Code 扩展**：
 
@@ -83,6 +94,19 @@ code --install-extension prompt-palette-vscode-0.1.0.vsix
 ```
 
 Cursor / Windsurf / Trae 用各自的命令行安装同名 `.vsix` 即可。扩展通过 `%APPDATA%\PromptPalette\location.json` 自动定位数据文件，也可以在设置里手动指定 `promptPalette.dataFile`。
+
+## 发布
+
+工作流在 `.github/workflows/release.yml`，推送 `v*` 标签时自动构建并创建 Release：
+
+```powershell
+npm version patch --no-git-tag-version   # 或手动改 package.json 版本号
+git commit -am "chore: release v0.1.1"
+git tag v0.1.1
+git push origin main --tags
+```
+
+也可以在 Actions 页面手动触发 `Build & Release`，并填写版本号。
 
 ## 已验证行为
 
